@@ -1,115 +1,66 @@
-# LaundryBiz — Laundry Business Management Software
+# LaundryBiz — Laundry Business Management Software (Next.js)
 
-A full-stack web application for running a laundry / dry-cleaning business: customer
-management, service pricing, order tracking from drop-off to delivery, payments, and
-a staff-facing dashboard.
+Full-stack Next.js app for running a laundry/dry-cleaning business: customers, services/pricing, order tracking, payments, dashboard, and staff management.
 
 ## Stack
 
-- **Backend**: Node.js, Express, TypeScript, Prisma ORM, SQLite (dev) / PostgreSQL (prod), JWT auth
-- **Frontend**: React, TypeScript, Vite, Tailwind CSS, React Router
+- **Next.js 16 (App Router)** + React 19 + TypeScript
+- **Prisma + SQLite** (dev; switchable to Postgres)
+- **JWT auth** via httpOnly cookie
+- **Tailwind CSS v4**
 
 ## Features
 
-- 🔐 **Auth & roles** — email/password login, JWT sessions, `ADMIN` / `MANAGER` / `STAFF` roles.
-  The first account ever created becomes an `ADMIN` automatically.
-- 👥 **Customers** — searchable directory with contact info, notes, and full order history.
-- 🧺 **Services & Pricing** — configurable catalog of services (wash & fold, dry cleaning,
-  ironing, alterations, bedding, …), priced per item / per kg / per load. Services in use on
-  past orders are soft-deleted (deactivated) instead of removed, to preserve order history.
-- 🧾 **Orders** — multi-item orders with automatic subtotal/total calculation, discounts,
-  optional tax, and a status workflow: `Received → In Progress → Ready for Pickup →
-  Out for Delivery → Completed` (or `Cancelled`).
-- 💳 **Payments** — record partial or full payments per order (cash, card, mobile money,
-  bank transfer, online); payment status (`Unpaid` / `Partial` / `Paid`) updates automatically.
-- 🖨️ **Printable invoices** — each order page has a print-friendly invoice view.
-- 📊 **Dashboard** — orders today, active orders, customer count, revenue this month, order
-  status breakdown, and a recent-orders feed.
-- 🧑‍💼 **Staff management** (admin only) — create staff accounts, assign roles, activate/deactivate.
+- 🔐 Auth & roles — email/password, JWT session cookie, `ADMIN` / `MANAGER` / `STAFF`. First registered account becomes ADMIN.
+- 👥 Customers — searchable directory with order history.
+- 🧺 Services & Pricing — configurable catalog, per item/kg/load pricing; soft-delete when used in orders.
+- 🧾 Orders — multi-item orders, discount/tax, status workflow `Received → In Progress → Ready for Pickup → Out for Delivery → Completed` (or `Cancelled`).
+- 💳 Payments — partial/full payments (cash/card/mobile/bank/online); payment status auto-updates.
+- 🖨️ Printable invoice on order detail.
+- 📊 Dashboard — orders today, active orders, customers, month revenue/value, status breakdown, recent orders.
+- 🧑‍💼 Staff management (admin only) — create accounts, assign roles, activate/deactivate.
 
-## Project layout
-
-```
-server/   Express + Prisma API (port 4000)
-client/   React + Vite frontend (port 5173, proxies /api to the server)
-```
-
-## Getting started
-
-### 1. Backend
+## Getting Started
 
 ```bash
-cd server
 cp .env.example .env
 npm install
-npx prisma migrate dev --name init   # creates dev.db and applies the schema
-npm run seed                         # optional: adds demo users, services, customers, orders
-npm run dev                          # starts the API on http://localhost:4000
+npm run db:generate
+npm run db:migrate
+npm run db:seed   # optional demo data
+npm run dev
 ```
 
-Seeded demo logins (from `npm run seed`):
+Open http://localhost:3000
 
-| Role  | Email                     | Password  |
-|-------|---------------------------|-----------|
-| Admin | admin@laundrybiz.com      | Admin@123 |
-| Staff | staff@laundrybiz.com      | Staff@123 |
+Seeded demo logins:
 
-### 2. Frontend
+| Role  | Email                  | Password  |
+|-------|------------------------|-----------|
+| Admin | admin@laundrybiz.com   | Admin@123 |
+| Staff | staff@laundrybiz.com   | Staff@123 |
 
-```bash
-cd client
-npm install
-npm run dev                          # starts the app on http://localhost:5173
-```
+## Scripts
 
-Open http://localhost:5173 and log in (or use "Create account" — the very first
-account you register becomes an admin).
+- `npm run dev` — start dev server
+- `npm run build` — production build
+- `npm start` — run production server
+- `npm run db:migrate` — apply Prisma schema (`db push` for SQLite)
+- `npm run db:seed` — seed demo data
 
-## Switching to PostgreSQL for production
+## API Routes
 
-SQLite is used by default for zero-config local development. For production:
+All under `/api`, auth required except `/api/auth/login` and `/api/auth/register`.
 
-1. In `server/prisma/schema.prisma`, change the datasource provider:
-   ```prisma
-   datasource db {
-     provider = "postgresql"
-     url      = env("DATABASE_URL")
-   }
-   ```
-2. Set `DATABASE_URL` in `server/.env` to your Postgres connection string.
-3. Run `npx prisma migrate dev` again to regenerate migrations for Postgres.
+- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`
+- `GET/POST /api/customers`, `GET/PUT/DELETE /api/customers/:id`
+- `GET/POST /api/services`, `PUT/DELETE /api/services/:id`
+- `GET/POST /api/orders`, `GET/DELETE /api/orders/:id`, `PATCH /api/orders/:id/status`, `POST /api/orders/:id/payments`
+- `GET /api/dashboard/summary`
+- `GET/POST /api/users`, `PUT /api/users/:id` (admin)
 
-(SQLite has no native enum type, so status/role/category fields are stored as plain
-strings validated by `zod` at the API layer — see `server/src/constants.ts`. This
-still works fine on Postgres; you may optionally convert them to real Prisma enums.)
+## Production / Postgres
 
-## API overview
-
-All endpoints are under `/api` and (except `/api/auth/login` and `/api/auth/register`)
-require an `Authorization: Bearer <token>` header.
-
-| Method & Path                     | Description                          | Role          |
-|-----------------------------------|---------------------------------------|---------------|
-| POST `/api/auth/register`         | Create an account                     | Public        |
-| POST `/api/auth/login`            | Log in                                | Public        |
-| GET `/api/auth/me`                | Current user                          | Any           |
-| GET/POST `/api/customers`         | List / create customers               | Any           |
-| GET/PUT `/api/customers/:id`      | View / update a customer              | Any           |
-| DELETE `/api/customers/:id`       | Delete a customer (no orders)         | Admin/Manager |
-| GET/POST `/api/services`          | List / create services                | Any / Admin+Mgr |
-| PUT/DELETE `/api/services/:id`    | Update / deactivate a service         | Admin/Manager |
-| GET/POST `/api/orders`            | List / create orders                  | Any           |
-| GET `/api/orders/:id`             | Order detail                          | Any           |
-| PATCH `/api/orders/:id/status`    | Update order status                   | Any           |
-| POST `/api/orders/:id/payments`   | Record a payment                      | Any           |
-| DELETE `/api/orders/:id`          | Delete an order                       | Admin/Manager |
-| GET `/api/dashboard/summary`      | Dashboard stats                       | Any           |
-| GET/POST `/api/users`             | List / create staff accounts          | Admin         |
-| PUT `/api/users/:id`              | Update role / active status           | Admin         |
-
-## Building for production
-
-```bash
-cd server && npm run build && npm start
-cd client && npm run build   # outputs static assets to client/dist
-```
+1. In `prisma/schema.prisma`, set `provider = "postgresql"` and update `DATABASE_URL`.
+2. Run `npx prisma migrate dev` (or `prisma migrate deploy` in CI/prod).
+3. Set a strong `JWT_SECRET`.

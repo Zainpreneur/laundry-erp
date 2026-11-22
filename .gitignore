@@ -1,7 +1,8 @@
-node_modules/
-dist/
+node_modules
+.next
 .env
-*.db
-*.db-journal
-npm-debug.log*
-.DS_Store
+dev.db
+dev.db-journal
+*.tsbuildinfo
+next-env.d.ts
+_legacy
